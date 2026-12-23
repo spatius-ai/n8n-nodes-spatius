@@ -1,0 +1,49 @@
+{
+  "name": "List owned avatars",
+  "nodes": [
+    {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        0
+      ],
+      "name": "Start"
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000002",
+      "type": "@spatius/n8n-nodes-spatius.spatius",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "avatar",
+        "operation": "getMany",
+        "returnAll": false,
+        "limit": 5
+      },
+      "position": [
+        260,
+        0
+      ],
+      "name": "List owned avatars"
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "List owned avatars",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

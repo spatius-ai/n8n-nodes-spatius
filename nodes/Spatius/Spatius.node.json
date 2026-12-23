@@ -1,0 +1,18 @@
+{
+	"node": "@spatius/n8n-nodes-spatius.spatius",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Marketing & Content"],
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://docs.spatius.ai/api-reference/authentication"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://docs.spatius.ai/api-reference/video-generation"
+			}
+		]
+	}
+}

@@ -1,0 +1,65 @@
+{
+  "name": "Create and download a video",
+  "nodes": [
+    {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        0
+      ],
+      "name": "Start"
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000002",
+      "type": "@spatius/n8n-nodes-spatius.spatius",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "video",
+        "operation": "create",
+        "avatarId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_AVATAR_UUID"
+        },
+        "source": "script",
+        "text": "Welcome to our short product tour.",
+        "voiceId": "REPLACE_WITH_VOICE_ID",
+        "options": {
+          "requestId": "REPLACE_WITH_NEW_REQUEST_UUID",
+          "width": 1280,
+          "height": 720,
+          "leadInSeconds": 0,
+          "leadOutSeconds": 0
+        },
+        "wait": true,
+        "timeout": 600,
+        "download": true
+      },
+      "position": [
+        260,
+        0
+      ],
+      "name": "Create and download a video"
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Create and download a video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
