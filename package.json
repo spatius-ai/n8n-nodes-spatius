@@ -1,11 +1,23 @@
 {
   "name": "@spatius/n8n-nodes-spatius",
   "version": "0.1.0",
-  "description": "Create Spatius avatars and videos, track rendering jobs, and download MP4 files in n8n.",
+  "description": "Official Spatius node for n8n — generate AI avatar videos from scripts or audio, create custom avatars, and download MP4s. Supports AI Agent tool usage.",
   "license": "MIT",
-  "homepage": "https://docs.spatius.ai",
+  "homepage": "https://www.spatius.ai",
   "keywords": [
-    "n8n-community-node-package"
+    "n8n-community-node-package",
+    "n8n",
+    "n8n-nodes",
+    "spatius",
+    "spatius-ai",
+    "ai-avatar",
+    "avatar-video",
+    "talking-head",
+    "video-generation",
+    "text-to-video",
+    "audio-to-video",
+    "ai-video",
+    "ai-agent"
   ],
   "author": {
     "name": "Spatius",
