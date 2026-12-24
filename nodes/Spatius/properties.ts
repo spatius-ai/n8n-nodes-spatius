@@ -2,13 +2,24 @@ import type { INodeProperties } from 'n8n-workflow';
 
 const video = { resource: ['video'], operation: ['create'] };
 const avatar = { resource: ['avatar'], operation: ['create'] };
-const lists = { operation: ['getMany', 'getManyJobs'] };
+const lists = { operation: ['getMany', 'getManyJobs', 'getManyPublic', 'getManyCustom'] };
 const script = { ...video, source: ['script'] };
 const statuses = [
 	{ name: 'Failed', value: 'failed' },
 	{ name: 'Processing', value: 'processing' },
 	{ name: 'Queued', value: 'queued' },
 	{ name: 'Succeeded', value: 'succeeded' },
+];
+
+export const models = [
+	{ name: 'Prism', value: 'prism' },
+	{ name: 'Spectrum', value: 'spectrum' },
+];
+
+export const customStatuses = [
+	{ name: 'Failure', value: 'CUSTOM_AVATAR_STATUS_FAILURE' },
+	{ name: 'Generating', value: 'CUSTOM_AVATAR_STATUS_GENERATING' },
+	{ name: 'Success', value: 'CUSTOM_AVATAR_STATUS_SUCCESS' },
 ];
 
 const settings: INodeProperties[] = [
@@ -110,6 +121,7 @@ export const properties: INodeProperties[] = [
 		noDataExpression: true,
 		default: 'video',
 		options: [
+			{ name: 'Account', value: 'account' },
 			{ name: 'Avatar', value: 'avatar' },
 			{ name: 'Video', value: 'video' },
 		],
@@ -140,7 +152,21 @@ export const properties: INodeProperties[] = [
 			{ name: 'Get', value: 'get', action: 'Get an avatar' },
 			{ name: 'Get Job', value: 'getJob', action: 'Get an avatar job' },
 			{ name: 'Get Many', value: 'getMany', action: 'Get many avatars' },
+			{ name: 'Get Many Custom', value: 'getManyCustom', action: 'Get many custom avatars' },
 			{ name: 'Get Many Jobs', value: 'getManyJobs', action: 'Get many avatar jobs' },
+			{ name: 'Get Many Public', value: 'getManyPublic', action: 'Get many public avatars' },
+		],
+	},
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		default: 'getCredits',
+		displayOptions: { show: { resource: ['account'] } },
+		options: [
+			{ name: 'Get Credits', value: 'getCredits', action: 'Get available credits' },
+			{ name: 'Get Subscription', value: 'getSubscription', action: 'Get account subscription' },
 		],
 	},
 	{
@@ -287,6 +313,31 @@ export const properties: INodeProperties[] = [
 		description:
 			'Whether to return an MP4 in binary data after completion. Transparent videos use HEVC.',
 		displayOptions: { show: { ...video, wait: [true] } },
+	},
+	{
+		displayName: 'Avatar Models',
+		name: 'avatarModels',
+		type: 'multiOptions',
+		default: ['prism'],
+		options: models,
+		description: 'Leave empty to use the default Prism model',
+		displayOptions: { show: { operation: ['getManyPublic'] } },
+	},
+	{
+		displayName: 'Exclude Avatar IDs',
+		name: 'excludeAvatarIds',
+		type: 'string',
+		default: '',
+		description: 'Comma-separated list of avatar UUIDs to omit',
+		displayOptions: { show: { operation: ['getManyPublic'] } },
+	},
+	{
+		displayName: 'Statuses',
+		name: 'statuses',
+		type: 'multiOptions',
+		default: [],
+		options: customStatuses,
+		displayOptions: { show: { operation: ['getManyCustom'] } },
 	},
 	{
 		displayName: 'Return All',

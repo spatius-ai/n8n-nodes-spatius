@@ -116,3 +116,48 @@ for (const kind of ['video', 'avatar']) {
 			];
 		});
 }
+api
+	.get('/v1/open/public-avatars')
+	.query({ 'pagination.pageSize': '1', avatarModels: ['prism', 'spectrum'] })
+	.reply(() => {
+		trace('public');
+		return [200, { publicAvatars: [{ id, avatarModel: 'spectrum' }], pagination: {} }];
+	});
+api
+	.get('/v1/open/custom-avatars')
+	.query({ 'pagination.pageSize': '1', statuses: 'CUSTOM_AVATAR_STATUS_SUCCESS' })
+	.reply(() => {
+		trace('custom');
+		return [
+			200,
+			{
+				avatars: [
+					{ id, avatarId: id, avatarModel: 'prism', status: 'CUSTOM_AVATAR_STATUS_SUCCESS' },
+				],
+				pagination: {},
+			},
+		];
+	});
+api.get('/v1/open/credits').reply(() => {
+	trace('credits');
+	return [200, { balance: { availableCredits: '0', isUnlimited: false } }];
+});
+api.get('/v1/open/subscription').reply(() => {
+	trace('subscription');
+	return [
+		200,
+		{
+			subscription: {
+				planName: 'Example',
+				billingPeriod: 'none',
+				status: 'active',
+				entitlements: {
+					monthlyCredits: '0',
+					isUnlimited: false,
+					maxConcurrentConnections: 1,
+					maxSessionDurationMinutes: 1,
+				},
+			},
+		},
+	];
+});

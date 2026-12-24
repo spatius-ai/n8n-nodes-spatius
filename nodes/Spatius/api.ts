@@ -8,6 +8,7 @@ export type Resource = 'video' | 'avatar';
 interface Page {
 	jobs?: IDataObject[];
 	avatars?: IDataObject[];
+	publicAvatars?: IDataObject[];
 	pagination?: { nextPageToken?: string };
 }
 export interface Detail extends IDataObject {
@@ -90,29 +91,81 @@ export async function api<T>(
 	}
 }
 
+function integerString(value: unknown) {
+	return typeof value === 'string' && /^-?[0-9]+$/.test(value);
+}
+
+export async function account(ctx: Context, operation: 'getCredits' | 'getSubscription') {
+	if (operation === 'getCredits') {
+		const { balance } = await api<{ balance: IDataObject }>(ctx, '/credits');
+		if (
+			typeof balance?.isUnlimited !== 'boolean' ||
+			(!balance.isUnlimited && !integerString(balance.availableCredits))
+		)
+			throw new SafeError('Invalid credit balance response.');
+		return { balance };
+	}
+	const { subscription } = await api<{ subscription: IDataObject }>(ctx, '/subscription');
+	const limits = subscription?.entitlements as IDataObject | undefined;
+	if (
+		typeof subscription?.planName !== 'string' ||
+		typeof subscription.billingPeriod !== 'string' ||
+		typeof subscription.status !== 'string' ||
+		!integerString(limits?.monthlyCredits) ||
+		typeof limits?.isUnlimited !== 'boolean' ||
+		!Number.isInteger(limits.maxConcurrentConnections) ||
+		!Number.isInteger(limits.maxSessionDurationMinutes)
+	)
+		throw new SafeError('Invalid subscription response.');
+	return { subscription };
+}
+
+function isCatalog(path: string) {
+	return path === '/custom-avatars' || path === '/public-avatars';
+}
+
 export async function page(
 	ctx: Context,
 	path: string,
 	size: number,
 	token?: string,
-	statuses: string[] = [],
+	filters: Record<string, string[]> = {},
 ) {
 	const params = new URLSearchParams({ 'pagination.pageSize': String(size) });
 	if (token) params.set('pagination.pageToken', token);
-	for (const status of statuses) params.append('statuses', status);
+	for (const [name, values] of Object.entries(filters))
+		for (const value of values) params.append(name, value);
 	const data = await api<Page>(ctx, path + '?' + params.toString());
+	const rows =
+		path === '/public-avatars'
+			? data.publicAvatars
+			: path === '/avatars' || path === '/custom-avatars'
+				? data.avatars
+				: data.jobs;
+	if (
+		isCatalog(path) &&
+		(!Array.isArray(rows) ||
+			rows.some((row) => !row || typeof row !== 'object' || Array.isArray(row)))
+	)
+		throw new SafeError('Invalid avatar list response.');
 	return {
-		rows: (path === '/avatars' ? data.avatars : data.jobs) ?? [],
+		rows: rows ?? [],
 		next: data.pagination?.nextPageToken || undefined,
 	};
 }
 
-export async function many(ctx: Context, path: string, limit: number, statuses: string[]) {
+export async function many(
+	ctx: Context,
+	path: string,
+	limit: number,
+	filters: Record<string, string[]>,
+) {
 	const out: IDataObject[] = [];
 	const seen = new Set<string>();
+	const size = Math.min(isCatalog(path) ? 100 : 99, limit);
 	let token: string | undefined;
 	do {
-		const { rows, next } = await page(ctx, path, Math.min(99, limit), token, statuses);
+		const { rows, next } = await page(ctx, path, size, token, filters);
 		out.push(...rows.slice(0, limit - out.length));
 		if (!next || out.length >= limit) break;
 		if (seen.has(next)) throw new SafeError('The service repeated a page token.');

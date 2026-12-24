@@ -1,6 +1,6 @@
 {
   "name": "@spatius/n8n-nodes-spatius",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Official Spatius node for n8n — generate AI avatar videos from scripts or audio, create custom avatars, and download MP4s. Supports AI Agent tool usage.",
   "license": "MIT",
   "homepage": "https://www.spatius.ai",

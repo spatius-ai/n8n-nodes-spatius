@@ -8,9 +8,19 @@ import type {
 	INodeTypeDescription,
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
-import { api, download, many, page, readJob, waitForJob, type Resource, type Detail } from './api';
+import {
+	account,
+	api,
+	download,
+	many,
+	page,
+	readJob,
+	waitForJob,
+	type Resource,
+	type Detail,
+} from './api';
 import { media, numberIn, SafeError, uuid, videoBody } from './input';
-import { properties } from './properties';
+import { properties, models, customStatuses } from './properties';
 
 function createBody(ctx: IExecuteFunctions, i: number, resource: Resource) {
 	if (resource === 'avatar') {
@@ -42,36 +52,68 @@ async function result(
 	return withFile ? { json, binary: { data: await download(ctx, detail) } } : { json };
 }
 
+function selected(ctx: IExecuteFunctions, i: number, key: string, options: { value: string }[]) {
+	const values = ctx.getNodeParameter(key, i, []) as string[];
+	if (
+		!Array.isArray(values) ||
+		values.some((value) => !options.some((option) => option.value === value))
+	)
+		throw new NodeOperationError(
+			ctx.getNode(),
+			key === 'statuses' ? 'Select valid custom avatar statuses.' : 'Select valid avatar models.',
+		);
+	return values;
+}
+
 async function run(ctx: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-	const resource = ctx.getNodeParameter('resource', i) as Resource;
+	const resource = ctx.getNodeParameter('resource', i) as Resource | 'account';
 	const op = ctx.getNodeParameter('operation', i);
+	if (resource === 'account') {
+		if (op !== 'getCredits' && op !== 'getSubscription')
+			throw new NodeOperationError(ctx.getNode(), 'Select a valid account operation.');
+		return [{ json: await account(ctx, op) }];
+	}
 	if (resource !== 'avatar' && resource !== 'video')
 		throw new NodeOperationError(ctx.getNode(), 'Select a valid resource.');
-	if (op === 'getMany' || op === 'getManyJobs') {
+	if (
+		op === 'getMany' ||
+		op === 'getManyJobs' ||
+		(resource === 'avatar' && (op === 'getManyPublic' || op === 'getManyCustom'))
+	) {
 		const limit = ctx.getNodeParameter('returnAll', i, false)
 			? Infinity
 			: numberIn(ctx.getNodeParameter('limit', i, 50), 1, Number.MAX_SAFE_INTEGER, true);
-		const statuses =
-			op === 'getManyJobs' ? (ctx.getNodeParameter('statuses', i, []) as string[]) : [];
-		if (
-			statuses.some(
-				(status) =>
-					![
-						'queued',
-						'processing',
-						'succeeded',
-						'failed',
-						...(resource === 'video' ? ['expired'] : []),
-					].includes(status),
+		let rows: IDataObject[];
+		if (op === 'getManyCustom') {
+			const statuses = selected(ctx, i, 'statuses', customStatuses);
+			rows = await many(ctx, '/custom-avatars', limit, { statuses });
+		} else if (op === 'getManyPublic') {
+			const avatarModels = selected(ctx, i, 'avatarModels', models);
+			const exclusions = (ctx.getNodeParameter('excludeAvatarIds', i, '') as string).trim();
+			const excludeAvatarIds = exclusions
+				? exclusions.split(',').map((value) => uuid(value.trim()))
+				: [];
+			rows = await many(ctx, '/public-avatars', limit, { avatarModels, excludeAvatarIds });
+		} else {
+			const statuses =
+				op === 'getManyJobs' ? (ctx.getNodeParameter('statuses', i, []) as string[]) : [];
+			if (
+				statuses.some(
+					(status) =>
+						![
+							'queued',
+							'processing',
+							'succeeded',
+							'failed',
+							...(resource === 'video' ? ['expired'] : []),
+						].includes(status),
+				)
 			)
-		)
-			throw new NodeOperationError(ctx.getNode(), 'Select valid job statuses.');
-		const rows = await many(
-			ctx,
-			op === 'getMany' ? '/avatars' : '/' + resource + '-jobs',
-			limit,
-			statuses,
-		);
+				throw new NodeOperationError(ctx.getNode(), 'Select valid job statuses.');
+			rows = await many(ctx, op === 'getMany' ? '/avatars' : '/' + resource + '-jobs', limit, {
+				statuses,
+			});
+		}
 		return rows.map((json) => ({ json }));
 	}
 	if (op === 'get' && resource === 'avatar')

@@ -1,6 +1,6 @@
 # Local validation
 
-Use the mock harness to exercise all nine operations, credential testing, avatar selection and binary downloads without a Spatius account. The test verifies that the packed manifest matches the project, checks request authentication and checks that both signed links stay out of JSON and compares the two downloaded files to their generated fixtures. The standalone path exercises a single H.264 MP4 link. The waiting path receives both WebM and HEVC links and must fetch only the HEVC MP4. The fixtures check container and codec selection without testing alpha rendering. Both are fully decoded. Unit tests also exercise expired links, unsafe hosts, redirects and mislabeled WebM responses.
+Use the mock harness to exercise all 13 operations, credential testing, avatar selection and binary downloads without a Spatius account. The test verifies that the packed manifest matches the project, checks request authentication and checks that both signed links stay out of JSON and compares the two downloaded files to their generated fixtures. The standalone path exercises a single H.264 MP4 link. The waiting path receives both WebM and HEVC links and must fetch only the HEVC MP4. The fixtures check container and codec selection without testing alpha rendering. Both are fully decoded. Unit tests also exercise expired links, unsafe hosts, redirects and mislabeled WebM responses.
 
 ## Reproduce
 
@@ -22,7 +22,7 @@ mkdir "$T/runtime" "$T/harness"
 (cd "$T/runtime" && npm install --legacy-peer-deps n8n@2.50.19)
 (cd "$T/harness" && npm install nock@13.5.6)
 NODE_PATH="$T/harness/node_modules:$T/runtime/node_modules" \
-  node test/local.cjs "$T/runtime/node_modules/.bin/n8n" "$T/spatius-n8n-nodes-spatius-0.1.0.tgz"
+  node test/local.cjs "$T/runtime/node_modules/.bin/n8n" "$T/spatius-n8n-nodes-spatius-0.2.0.tgz"
 ```
 
 The extra peer-resolution flag applies only to the standalone n8n test runtime. Package installation uses the committed lockfile and default strict lint configuration.

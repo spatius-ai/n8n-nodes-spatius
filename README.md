@@ -41,9 +41,17 @@ The credential sends `X-App-ID` and `X-API-Key` to `https://console.spatius.ai/v
 | **Video** | **Download** | Fetch a fresh signed link for a completed **Job ID** and return the MP4 in `binary.data`. |
 | **Avatar** | **Create** | Create a custom avatar from a public portrait **Image URL** (optional **Wait for Completion**). |
 | **Avatar** | **Get** | Retrieve details for a specific **Avatar ID**. |
-| **Avatar** | **Get Many** | List avatars accessible to your application (`id`, `name`, and metadata). |
+| **Avatar** | **Get Many** | List avatars owned by your account (`id`, `name`, and metadata). |
+| **Avatar** | **Get Many Public** | Browse Prism (default) or Spectrum avatars, or select both. Exclude specific avatars with a comma-separated list of UUIDs. |
+| **Avatar** | **Get Many Custom** | List Studio and API creations. Filter by status and read `avatarModel` when available. Requires an Open API policy. |
 | **Avatar** | **Get Job** | Check avatar creation job status by **Job ID**. |
 | **Avatar** | **Get Many Jobs** | List avatar creation jobs with optional status filter. |
+| **Account** | **Get Credits** | Read [available credits](https://docs.spatius.ai/api-reference/credits/get-credit-balance) in `balance.availableCredits` as an integer string. Unlimited accounts return `balance.isUnlimited: true` without an amount. |
+| **Account** | **Get Subscription** | Check the [plan](https://docs.spatius.ai/api-reference/subscription/get-account-subscription), billing period, status, realtime connection and session limits, and any `scheduledChange`. |
+
+Use **Return All** or **Limit** for lists. Each result becomes one n8n item. For video, use a Prism avatar. Pass the public avatar’s `id` or a successful custom avatar’s `avatarId` via **By ID**.
+
+Account operations cover all apps on the account. `subscription.entitlements.monthlyCredits` is the plan allowance. Use **Get Credits** for the remaining balance.
 
 ## Quick Start: Generate a Video
 

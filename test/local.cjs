@@ -154,6 +154,42 @@ async function main() {
 		const avatarId = { __rl: true, mode: 'list', value: found.results[0].value };
 		const nodes = [
 			{ type: 'n8n-nodes-base.manualTrigger', name: 'Start', parameters: {} },
+			{
+				type,
+				name: 'Public',
+				credentials,
+				parameters: {
+					resource: 'avatar',
+					operation: 'getManyPublic',
+					avatarModels: ['prism', 'spectrum'],
+					returnAll: false,
+					limit: 1,
+				},
+			},
+			{
+				type,
+				name: 'Custom',
+				credentials,
+				parameters: {
+					resource: 'avatar',
+					operation: 'getManyCustom',
+					statuses: ['CUSTOM_AVATAR_STATUS_SUCCESS'],
+					returnAll: false,
+					limit: 1,
+				},
+			},
+			{
+				type,
+				name: 'Credits',
+				credentials,
+				parameters: { resource: 'account', operation: 'getCredits' },
+			},
+			{
+				type,
+				name: 'Subscription',
+				credentials,
+				parameters: { resource: 'account', operation: 'getSubscription' },
+			},
 			{ type, name: 'Immediate', credentials, parameters: { ...video, avatarId, wait: false } },
 			{
 				type,
@@ -255,6 +291,10 @@ async function main() {
 	const data = JSON.parse(output.slice(output.indexOf('{'), output.lastIndexOf('}') + 1)).data
 		.resultData.runData;
 	const item = (name) => data[name][0].data.main[0][0];
+	assert.equal(item('Public').json.avatarModel, 'spectrum');
+	assert.equal(item('Custom').json.avatarId, item('Avatar').json.avatar.id);
+	assert.equal(item('Credits').json.balance.availableCredits, '0');
+	assert.equal(item('Subscription').json.subscription.billingPeriod, 'none');
 	assert.equal(item('Immediate').json.status, 'queued');
 	assert.equal(item('Read Portrait').json.job.avatarId, item('Avatar').json.avatar.id);
 	assert.equal(item('Read').json.job.status, 'succeeded');
@@ -298,6 +338,10 @@ async function main() {
 	assert.deepEqual(events(), [
 		'credential',
 		'avatars',
+		'public',
+		'custom',
+		'credits',
+		'subscription',
 		'create',
 		'getJob',
 		'anonymous-fixture.mp4',
