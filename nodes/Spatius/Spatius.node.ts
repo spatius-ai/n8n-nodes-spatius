@@ -38,6 +38,7 @@ async function result(
 	// Never persist a bearer link in execution output.
 	const json: IDataObject = { job: detail.job };
 	if (detail.videoUrlExpiresAt) json.videoUrlExpiresAt = detail.videoUrlExpiresAt;
+	if (detail.hevcVideoUrlExpiresAt) json.hevcVideoUrlExpiresAt = detail.hevcVideoUrlExpiresAt;
 	return withFile ? { json, binary: { data: await download(ctx, detail) } } : { json };
 }
 

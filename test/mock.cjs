@@ -6,6 +6,7 @@ const root = process.env.N8N_USER_FOLDER;
 const trace = (event) => fs.appendFileSync(path.join(root, 'events'), event + '\n');
 nock.disableNetConnect();
 nock.enableNetConnect(/^(127\.0\.0\.1|localhost)(:\d+)?$/);
+let submissions = 0;
 const base = 'https://console.spatius.ai';
 const id = '10000000-0000-4000-8000-000000000001';
 const job = '20000000-0000-4000-8000-000000000002';
@@ -31,6 +32,7 @@ api
 api
 	.post('/v1/open/videos', { avatarId: id, script: { text: 'Hello', voiceId: 'fixture' } })
 	.reply(() => {
+		submissions++;
 		trace('create');
 		return [200, { jobId: job, status: 'queued', createdAt }];
 	});
@@ -47,21 +49,31 @@ api.get('/v1/open/video-jobs/' + job).reply(() => {
 				createdAt,
 				updatedAt: createdAt,
 			},
-			videoUrl: 'https://media.example.org/fixture.mp4',
-			videoUrlExpiresAt: new Date(Date.now() + 900000).toISOString(),
+			...(submissions === 1
+				? {
+						videoUrl: 'https://media.example.org/fixture.mp4',
+						videoUrlExpiresAt: new Date(Date.now() + 900000).toISOString(),
+					}
+				: {
+						videoUrl: 'https://media.example.org/primary.webm',
+						videoUrlExpiresAt: new Date(Date.now() + 300000).toISOString(),
+						hevcVideoUrl: 'https://media.example.org/transparent.mp4',
+						hevcVideoUrlExpiresAt: new Date(Date.now() + 900000).toISOString(),
+					}),
 		},
 	];
 });
-nock('https://media.example.org', {
-	reqheaders: { 'user-agent': ua },
-	badheaders: ['x-api-key', 'x-app-id', 'authorization', 'cookie'],
-})
-	.persist()
-	.get('/fixture.mp4')
-	.reply(() => {
-		trace('anonymousMedia');
-		return [200, fs.readFileSync(path.join(root, 'fixture.mp4')), { 'Content-Type': 'video/mp4' }];
-	});
+for (const file of ['fixture.mp4', 'transparent.mp4'])
+	nock('https://media.example.org', {
+		reqheaders: { 'user-agent': ua },
+		badheaders: ['x-api-key', 'x-app-id', 'authorization', 'cookie'],
+	})
+		.persist()
+		.get('/' + file)
+		.reply(() => {
+			trace('anonymous-' + file);
+			return [200, fs.readFileSync(path.join(root, file)), { 'Content-Type': 'video/mp4' }];
+		});
 nock.emitter.on('no match', (req) => {
 	if (String(req.host || req.options?.hostname).includes('spatius')) trace('rejected-api');
 });

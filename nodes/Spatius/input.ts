@@ -85,19 +85,10 @@ export function videoBody(
 	const pos: IDataObject = {};
 	for (const key of ['x', 'y']) if (opt[key] !== undefined) pos[key] = numberIn(opt[key], 0, 1);
 	if (Object.keys(pos).length) video.avatarPosition = pos;
-	if (opt.fit !== undefined) {
-		if (opt.fit !== 'contain' && opt.fit !== 'crop') throw new SafeError('Select a valid fit.');
-		video.fit = opt.fit;
-	}
 	if (opt.backgroundFit !== undefined) {
 		if (!['contain', 'cover', 'stretch'].includes(String(opt.backgroundFit)))
 			throw new SafeError('Select a background fit.');
 		video.backgroundFit = opt.backgroundFit;
-	}
-	if (opt.backgroundColor !== undefined) {
-		if (!/^#[\da-f]{6}$/i.test(String(opt.backgroundColor)))
-			throw new SafeError('Enter a six-digit RGB hex color.');
-		video.backgroundColor = opt.backgroundColor;
 	}
 	if (Object.keys(video).length) body.video = video;
 	return body;

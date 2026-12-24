@@ -24,6 +24,23 @@ execFileSync('ffmpeg', [
 	'libx264',
 	path.join(root, 'fixture.mp4'),
 ]);
+execFileSync('ffmpeg', [
+	'-loglevel',
+	'error',
+	'-f',
+	'lavfi',
+	'-i',
+	'color=teal:s=320x180:r=24',
+	'-t',
+	'1',
+	'-c:v',
+	'libx265',
+	'-x265-params',
+	'log-level=error:pools=1',
+	'-tag:v',
+	'hvc1',
+	path.join(root, 'transparent.mp4'),
+]);
 const packed = JSON.parse(fs.readFileSync(path.join(target, 'package.json')));
 assert.deepEqual(packed, require('../package.json'));
 assert.deepEqual(packed.author, { name: 'Spatius', email: 'yuhang@spatius.ai' });
@@ -230,12 +247,11 @@ async function main() {
 		cwd: root,
 		stdio: ['ignore', 'pipe', 'pipe'],
 	});
-	let output = '',
-		err = '';
+	let output = '';
 	child.stdout.on('data', (d) => (output += d));
-	child.stderr.on('data', (d) => (err += d));
+	child.stderr.resume();
 	const code = await new Promise((resolve) => child.on('exit', resolve));
-	if (code) throw Error('Execution failed ' + (err || output).slice(-420));
+	if (code) throw Error('Mock workflow execution failed.');
 	const data = JSON.parse(output.slice(output.indexOf('{'), output.lastIndexOf('}') + 1)).data
 		.resultData.runData;
 	const item = (name) => data[name][0].data.main[0][0];
@@ -245,7 +261,9 @@ async function main() {
 	for (const name of ['Standalone', 'Wait']) {
 		const entry = item(name);
 		assert.equal(entry.json.job.status, 'succeeded');
-		assert(!entry.json.videoUrl);
+		assert(!entry.json.videoUrl && !entry.json.hevcVideoUrl);
+		assert(!JSON.stringify(entry.json).includes('media.example.org'));
+		assert.equal(Boolean(entry.json.hevcVideoUrlExpiresAt), name === 'Wait');
 		assert.equal(entry.binary.data.mimeType, 'video/mp4');
 		assert.equal(entry.binary.data.fileExtension, 'mp4');
 	}
@@ -253,30 +271,36 @@ async function main() {
 		.readdirSync(root + '/.n8n', { recursive: true })
 		.filter((p) => p.includes('binary_data/') && !p.endsWith('.metadata'))
 		.map((p) => root + '/.n8n/' + p)
-		.filter(
-			(p) =>
-				fs.statSync(p).isFile() &&
-				fs.readFileSync(p).equals(fs.readFileSync(root + '/fixture.mp4')),
-		);
-	assert(files.length >= 2, 'expected two byte-identical binary files');
-	const probe = execFileSync('ffprobe', [
-		'-v',
-		'error',
-		'-select_streams',
-		'v:0',
-		'-show_entries',
-		'stream=codec_name,width,height,duration',
-		'-of',
-		'json',
-		files[0],
-	]);
-	assert.equal(JSON.parse(probe).streams[0].codec_name, 'h264');
+		.filter((p) => fs.statSync(p).isFile());
+	assert.equal(files.length, 2);
+	for (const [fixture, codec] of [
+		['fixture.mp4', 'h264'],
+		['transparent.mp4', 'hevc'],
+	]) {
+		const expected = fs.readFileSync(path.join(root, fixture));
+		const file = files.find((p) => fs.readFileSync(p).equals(expected));
+		assert(file, 'Missing binary for ' + fixture);
+		const probe = execFileSync('ffprobe', [
+			'-v',
+			'error',
+			'-select_streams',
+			'v:0',
+			'-show_entries',
+			'stream=codec_name,width,height,duration',
+			'-of',
+			'json',
+			file,
+		]);
+		assert.equal(JSON.parse(probe).streams[0].codec_name, codec);
+		execFileSync('ffmpeg', ['-v', 'error', '-xerror', '-i', file, '-f', 'null', '-']);
+		console.log('Decoded anonymous MP4', JSON.parse(probe).streams[0]);
+	}
 	assert.deepEqual(events(), [
 		'credential',
 		'avatars',
 		'create',
 		'getJob',
-		'anonymousMedia',
+		'anonymous-fixture.mp4',
 		'getJob',
 		'avatars',
 		'getAvatar',
@@ -287,13 +311,9 @@ async function main() {
 		'avatarJobs',
 		'create',
 		'getJob',
-		'anonymousMedia',
+		'anonymous-transparent.mp4',
 	]);
-	console.log(
-		'Immediate, standalone download and wait+download OK',
-		events(),
-		JSON.parse(probe).streams[0],
-	);
+	console.log('Immediate, standalone download and wait+download OK', events());
 }
 console.log('Disposable directory', root);
 main().catch((e) => {

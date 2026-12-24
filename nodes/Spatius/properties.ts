@@ -18,12 +18,12 @@ const settings: INodeProperties[] = [
 		type: 'number',
 		default: 1,
 		typeOptions: { minValue: 0.2, maxValue: 3, numberPrecision: 3 },
-		description: 'Size relative to the shorter frame edge. Overrides Fit.',
+		description: 'Size relative to the shorter frame edge',
 	},
-	{ displayName: 'Background Color', name: 'backgroundColor', type: 'color', default: '#000000' },
 	{
 		displayName: 'Background Fit',
 		name: 'backgroundFit',
+		description: 'How to fit a supplied background image to the frame',
 		type: 'options',
 		default: 'cover',
 		options: [
@@ -35,19 +35,11 @@ const settings: INodeProperties[] = [
 	{
 		displayName: 'Background URL',
 		name: 'backgroundUrl',
+		description:
+			'Public image URL for an opaque video. Omit for transparent output with an HEVC MP4.',
 		type: 'string',
 		default: '',
 		placeholder: 'https://example.com/background.png',
-	},
-	{
-		displayName: 'Fit',
-		name: 'fit',
-		type: 'options',
-		default: 'crop',
-		options: [
-			{ name: 'Contain', value: 'contain' },
-			{ name: 'Crop', value: 'crop' },
-		],
 	},
 	{
 		displayName: 'Height',
@@ -81,7 +73,7 @@ const settings: INodeProperties[] = [
 		default: 0.5,
 		typeOptions: { minValue: 0, maxValue: 1, numberPrecision: 3 },
 		description:
-			'Avatar center from the left edge. Overrides Fit. An omitted axis defaults to zero when the other is set.',
+			'Avatar center from the left edge. An omitted axis defaults to zero when the other is set.',
 	},
 	{
 		displayName: 'Position Y',
@@ -90,7 +82,7 @@ const settings: INodeProperties[] = [
 		default: 0.5,
 		typeOptions: { minValue: 0, maxValue: 1, numberPrecision: 3 },
 		description:
-			'Avatar center from the top edge. Overrides Fit. An omitted axis defaults to zero when the other is set.',
+			'Avatar center from the top edge. An omitted axis defaults to zero when the other is set.',
 	},
 	{
 		displayName: 'Request ID',
@@ -292,7 +284,8 @@ export const properties: INodeProperties[] = [
 		name: 'download',
 		type: 'boolean',
 		default: false,
-		description: 'Whether to return the MP4 in binary data after completion',
+		description:
+			'Whether to return an MP4 in binary data after completion. Transparent videos use HEVC.',
 		displayOptions: { show: { ...video, wait: [true] } },
 	},
 	{

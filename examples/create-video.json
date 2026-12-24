@@ -1,5 +1,5 @@
 {
-  "name": "Create and download a video",
+  "name": "Create and download a transparent HEVC MP4",
   "nodes": [
     {
       "id": "10000000-0000-4000-8000-000000000001",
@@ -42,7 +42,7 @@
         260,
         0
       ],
-      "name": "Create and download a video"
+      "name": "Create and download a transparent HEVC MP4"
     }
   ],
   "connections": {
@@ -50,7 +50,7 @@
       "main": [
         [
           {
-            "node": "Create and download a video",
+            "node": "Create and download a transparent HEVC MP4",
             "type": "main",
             "index": 0
           }

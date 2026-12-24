@@ -14,6 +14,8 @@ export interface Detail extends IDataObject {
 	job: IDataObject;
 	videoUrl?: string;
 	videoUrlExpiresAt?: string;
+	hevcVideoUrl?: string;
+	hevcVideoUrlExpiresAt?: string;
 }
 
 function remaining(deadline: number) {
@@ -150,11 +152,20 @@ export async function waitForJob(
 }
 
 export async function download(ctx: IExecuteFunctions, detail: Detail) {
-	if (detail.job.status !== 'succeeded' || !detail.videoUrl)
+	// Transparent jobs provide two independently expiring links. An expired HEVC
+	// link must never cause a silent fallback to the primary WebM.
+	const { hevcVideoUrl, hevcVideoUrlExpiresAt, videoUrl, videoUrlExpiresAt } = detail;
+	const selected = hevcVideoUrl || videoUrl;
+	const expiresAt = hevcVideoUrl ? hevcVideoUrlExpiresAt : videoUrlExpiresAt;
+	if (detail.job.status !== 'succeeded' || !selected)
 		throw new SafeError('A completed video with an active download link is required.');
-	const url = media(detail.videoUrl, true);
-	if (detail.videoUrlExpiresAt && !(Date.parse(detail.videoUrlExpiresAt) > Date.now()))
+	const url = media(selected, true);
+	if (expiresAt !== undefined && !(Date.parse(expiresAt) > Date.now()))
 		throw new SafeError('Download link expired. Read the job again.');
+	const webmMessage =
+		'The file is WebM. No usable MP4 was returned. Check the HEVC output for this job.';
+	if (/\.webm$/i.test(new URL(url).pathname)) throw new SafeError(webmMessage);
+	let webm = false;
 	try {
 		const result = await ctx.helpers.httpRequest({
 			method: 'GET',
@@ -167,7 +178,11 @@ export async function download(ctx: IExecuteFunctions, detail: Detail) {
 			timeout: 120000,
 		});
 		const file = result.body;
+		webm =
+			/^video\/webm\b/i.test(String(result.headers?.['content-type'] ?? '')) ||
+			(Buffer.isBuffer(file) && file.length >= 4 && file.readUInt32BE(0) === 0x1a45dfa3);
 		if (
+			webm ||
 			result.statusCode !== 200 ||
 			!Buffer.isBuffer(file) ||
 			file.length < 16 ||
@@ -178,7 +193,7 @@ export async function download(ctx: IExecuteFunctions, detail: Detail) {
 	} catch {
 		throw new NodeOperationError(
 			ctx.getNode(),
-			'MP4 download failed. Retry Video → Download with the existing job ID.',
+			webm ? webmMessage : 'MP4 download failed. Retry Video → Download with the existing job ID.',
 		);
 	}
 }

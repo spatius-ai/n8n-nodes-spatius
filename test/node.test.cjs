@@ -248,3 +248,118 @@ test('polling detects failed and expired jobs, including after processing', asyn
 		assert.equal(calls.length, 3);
 	}
 });
+
+const primary = 'https://media.example.org/primary';
+const alternate = 'https://media.example.org/alternate';
+const validUntil = '2099-01-01T00:00:00Z';
+const expired = '2020-01-01T00:00:00Z';
+const single = {
+	job: { id, status: 'succeeded' },
+	videoUrl: primary,
+	videoUrlExpiresAt: validUntil,
+};
+const dual = { ...single, hevcVideoUrl: alternate, hevcVideoUrlExpiresAt: validUntil };
+const mp4 = Buffer.from('000000146674797069736f6d0000020069736f6d', 'hex');
+
+test('download refreshes details and pairs the selected URL with its own expiry', async () => {
+	for (const [body, expected] of [
+		[single, primary],
+		[{ ...dual, videoUrlExpiresAt: expired }, alternate],
+	]) {
+		const { ctx, run, calls } = harness(
+			[{ resource: 'video', operation: 'download', jobId: id }],
+			() => ({ statusCode: 200, body }),
+		);
+		let downloads = 0;
+		ctx.helpers.httpRequest = async (opts) => {
+			downloads++;
+			assert.equal(opts.url, expected);
+			assert.deepEqual(opts.headers, { 'User-Agent': ua });
+			assert(opts.disableFollowRedirect && opts.maxRedirects === 0);
+			return { statusCode: 200, body: mp4 };
+		};
+		ctx.helpers.prepareBinaryData = async (data, fileName, mimeType) => ({
+			fileName,
+			mimeType,
+			data: data.toString('base64'),
+		});
+		const [entry] = await run();
+		assert.equal(calls.length, 1);
+		assert.equal(calls[0].url, 'https://console.spatius.ai/v1/open/video-jobs/' + id);
+		assert.equal(downloads, 1);
+		assert.equal(entry.binary.data.mimeType, 'video/mp4');
+		assert.equal(entry.json.videoUrlExpiresAt, body.videoUrlExpiresAt);
+		assert.equal(entry.json.hevcVideoUrlExpiresAt, body.hevcVideoUrlExpiresAt);
+		assert(!JSON.stringify(entry).includes('media.example.org'));
+	}
+});
+test('never fall back to WebM on expired or invalid HEVC links', async () => {
+	const { ctx } = harness([], () => {});
+	let fetched = false;
+	ctx.helpers.httpRequest = async () => {
+		fetched = true;
+	};
+	for (const body of [
+		{ ...single, videoUrlExpiresAt: expired },
+		{ ...dual, hevcVideoUrlExpiresAt: expired },
+		{ ...dual, hevcVideoUrlExpiresAt: 'invalid' },
+	]) {
+		await assert.rejects(download(ctx, body), /expired/);
+	}
+	await assert.rejects(
+		download(ctx, { ...dual, hevcVideoUrl: 'http://localhost/file.mp4' }),
+		/Invalid/,
+	);
+	assert(!fetched);
+});
+test('reject WebM-only and disguised WebM without exposing download URLs', async () => {
+	const { ctx } = harness([], () => {});
+	const webm = Buffer.from('1a45dfa366747970000000000000000000000000', 'hex');
+	for (const [url, mime, data] of [
+		[primary + '.webm', 'video/webm', webm],
+		[primary + '.mp4', 'video/mp4', webm],
+		[primary, 'video/webm', mp4],
+	]) {
+		ctx.helpers.httpRequest = async () => ({
+			statusCode: 200,
+			headers: { 'content-type': mime },
+			body: data,
+		});
+		await assert.rejects(
+			download(ctx, { ...single, videoUrl: url }),
+			(e) => /WebM/.test(e.message) && !JSON.stringify(e).includes('media.example.org'),
+		);
+	}
+});
+test('redact upstream errors for both links and keep only expiry metadata', async () => {
+	const { ctx, run } = harness(
+		[
+			{ resource: 'video', operation: 'getJob', jobId: id },
+			{ resource: 'video', operation: 'download', jobId: id },
+		],
+		() => ({ statusCode: 200, body: dual }),
+		true,
+	);
+	ctx.helpers.httpRequest = async () => {
+		throw Error(primary + ' ' + alternate + ' sensitive-sentinel');
+	};
+	const items = await run();
+	assert.equal(items[0].json.hevcVideoUrlExpiresAt, validUntil);
+	assert.match(items[1].json.error, /download failed/);
+	assert(!/media\.example\.org|sensitive-sentinel/.test(JSON.stringify(items)));
+});
+test('removed presentation fields are absent from the UI and never sent', () => {
+	const opts = node.description.properties
+		.find((p) => p.name === 'options')
+		.options.map((o) => o.name);
+	assert(
+		!opts.includes('fit') && !opts.includes('backgroundColor') && opts.includes('backgroundFit'),
+	);
+	const body = videoBody(id, 'script', script, {
+		fit: 'crop',
+		backgroundColor: '#000000',
+		backgroundUrl: 'https://example.org/image.jpg',
+		backgroundFit: 'contain',
+	});
+	assert.deepEqual(body.video, { backgroundFit: 'contain' });
+});
