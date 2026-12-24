@@ -19,7 +19,7 @@ jobs:
     if: github.repository == 'spatius-ai/n8n-nodes-spatius' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
